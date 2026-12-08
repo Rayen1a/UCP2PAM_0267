@@ -8,7 +8,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 
 object RetrofitClient {
     // 10.0.2.2 adalah alias localhost laptop untuk Emulator Android
-    private const val BASE_URL = "http://10.0.2.2:3000/api/v1/"
+    private const val BASE_URL = "http://localhost:3000/api/v1/"
 
     fun createApiService(tokenManager: TokenManager): ApiService {
         val logging = HttpLoggingInterceptor().apply {
