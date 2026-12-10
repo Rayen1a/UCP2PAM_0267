@@ -17,7 +17,7 @@ import com.example.ternakku.viewmodel.KatalogViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FormKatalogScreen(
-    hewanId: Int?, // null = mode Tambah, tidak null = mode Edit
+    hewanId: Int?,
     katalogViewModel: KatalogViewModel,
     onNavigateBack: () -> Unit,
     onSessionExpired: () -> Unit
@@ -30,7 +30,25 @@ fun FormKatalogScreen(
     var tanggalLahir by remember { mutableStateOf("") }
     var hargaText by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("tersedia") }
-    var validationError by remember { mutableStateOf<String?>(null) }
+
+    var namaTouched by remember { mutableStateOf(false) }
+    var jenisTouched by remember { mutableStateOf(false) }
+    var tanggalTouched by remember { mutableStateOf(false) }
+    var hargaTouched by remember { mutableStateOf(false) }
+
+    val lettersOnlyRegex = Regex("""^[a-zA-Z\s]+$""")
+    val dateRegex = Regex("""^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$""")
+
+    val trimmedNama = nama.trim()
+    val trimmedJenis = jenis.trim()
+
+    val isNamaValid = trimmedNama.length >= 2 && trimmedNama.matches(lettersOnlyRegex)
+    val isJenisValid = trimmedJenis.length >= 2 && trimmedJenis.matches(lettersOnlyRegex)
+    val isTanggalValid = tanggalLahir.trim().matches(dateRegex)
+    val hargaInt = hargaText.toIntOrNull()
+    val isHargaValid = hargaInt != null && hargaInt > 0
+
+    val isFormValid = isNamaValid && isJenisValid && isTanggalValid && isHargaValid
 
     LaunchedEffect(hewanId) {
         if (hewanId != null) {
@@ -80,40 +98,78 @@ fun FormKatalogScreen(
                 .padding(innerPadding)
                 .padding(16.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             OutlinedTextField(
                 value = nama,
-                onValueChange = { nama = it },
+                onValueChange = { input ->
+                    // Hanya menerima huruf dan spasi (angka & simbol otomatis ditolak)
+                    nama = input.filter { it.isLetter() || it == ' ' }
+                    namaTouched = true
+                },
                 label = { Text("Nama Hewan *") },
-                placeholder = { Text("Contoh: Sapi Limousin A1") },
+                placeholder = { Text("Contoh: Sapi Limousin") },
+                isError = namaTouched && !isNamaValid,
+                supportingText = {
+                    if (namaTouched && !isNamaValid) {
+                        Text("Nama hewan hanya boleh berisi huruf (minimal 2 huruf, tanpa angka)")
+                    }
+                },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
 
             OutlinedTextField(
                 value = jenis,
-                onValueChange = { jenis = it },
+                onValueChange = { input ->
+                    // Hanya menerima huruf dan spasi (angka & simbol otomatis ditolak)
+                    jenis = input.filter { it.isLetter() || it == ' ' }
+                    jenisTouched = true
+                },
                 label = { Text("Jenis Ternak *") },
                 placeholder = { Text("Contoh: Sapi, Kambing, Domba") },
+                isError = jenisTouched && !isJenisValid,
+                supportingText = {
+                    if (jenisTouched && !isJenisValid) {
+                        Text("Jenis ternak hanya boleh berisi huruf (minimal 2 huruf, tanpa angka)")
+                    }
+                },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
 
             OutlinedTextField(
                 value = tanggalLahir,
-                onValueChange = { tanggalLahir = it },
-                label = { Text("Tanggal Lahir (YYYY-MM-DD)") },
+                onValueChange = {
+                    tanggalLahir = it
+                    tanggalTouched = true
+                },
+                label = { Text("Tanggal Lahir (YYYY-MM-DD) *") },
                 placeholder = { Text("Contoh: 2025-08-17") },
+                isError = tanggalTouched && !isTanggalValid,
+                supportingText = {
+                    if (tanggalTouched && !isTanggalValid) {
+                        Text("Format tanggal wajib YYYY-MM-DD (contoh: 2025-08-17)")
+                    }
+                },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
 
             OutlinedTextField(
                 value = hargaText,
-                onValueChange = { input -> hargaText = input.filter { it.isDigit() } },
+                onValueChange = { input ->
+                    hargaText = input.filter { it.isDigit() }
+                    hargaTouched = true
+                },
                 label = { Text("Harga (Rp) *") },
                 placeholder = { Text("Contoh: 25000000") },
+                isError = hargaTouched && !isHargaValid,
+                supportingText = {
+                    if (hargaTouched && !isHargaValid) {
+                        Text("Harga wajib diisi dengan angka lebih dari 0")
+                    }
+                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -138,32 +194,35 @@ fun FormKatalogScreen(
                 }
             }
 
-            val displayedError = validationError ?: uiState.errorMessage
-            if (displayedError != null) {
-                Text(
-                    text = displayedError,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
-                )
+            if (uiState.errorMessage != null) {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = uiState.errorMessage!!,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
 
             Button(
                 onClick = {
-                    val harga = hargaText.toIntOrNull()
-                    if (nama.isBlank() || jenis.isBlank() || harga == null) {
-                        validationError = "Nama, jenis, dan harga wajib diisi dengan benar"
-                    } else {
-                        validationError = null
+                    if (isFormValid) {
                         if (isEditMode) {
-                            katalogViewModel.updateHewan(hewanId!!, nama, jenis, tanggalLahir, harga, status)
+                            katalogViewModel.updateHewan(hewanId!!, trimmedNama, trimmedJenis, tanggalLahir.trim(), hargaInt!!, status)
                         } else {
-                            katalogViewModel.createHewan(nama, jenis, tanggalLahir, harga, status)
+                            katalogViewModel.createHewan(trimmedNama, trimmedJenis, tanggalLahir.trim(), hargaInt!!, status)
                         }
                     }
                 },
-                enabled = !uiState.isLoading,
+                enabled = isFormValid && !uiState.isLoading,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
